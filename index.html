@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<!--
+  OUR RED STRING
+
+  What's in this file, top to bottom:
+    1. <style>    how it looks
+    2. <body>     what's on the page
+    3. <script>   EDIT THIS PART: your dates, notes, and settings
+    4. <script>   how it works
+    5. <script>   your pictures saved as text. Leave this part alone
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Our red string</title>
+  <meta name="claude:search" content="A side-scrolling pixel art love story. Two characters walk apart, then one holds one end of a red string, and you swipe or scroll along it, tapping envelopes that open with an animation to show a dated note. The string ends at a couple standing together on a plain background. The scenery is a pink sunset with string lights, clouds, hills and flowers. Also: relationship timeline, anniversary gift, interactive love letters.">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ef8aa4">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&display=swap">
+  <style>
+/* ---------- Colours and basics ---------- */
+:root {
+  color-scheme: light;
+  --ink: #3b1a38;
+  --red: #d3203f;
+  --paper: #fff3de;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #ef8aa4;
+  color: var(--ink);
+  font:
+    22px/1.25 VT323,
+    ui-monospace,
+    monospace;
+}
+h1,
+h2,
+button {
+  font-family: "Pixelify Sans", ui-monospace, monospace;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+.paper {
+  -webkit-user-select: text;
+  user-select: text;
+}
+:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- The walk ---------- */
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+#walk {
+  position: fixed;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior: none;
+  outline: none;
+  cursor: grab;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+#walk::-webkit-scrollbar {
+  display: none;
+}
+#world {
+  position: relative;
+  height: 100%;
+}
+
+/* ---------- Titles ---------- */
+.sign {
+  position: absolute;
+  top: max(7vh, 20px);
+  text-align: center;
+  pointer-events: none;
+}
+.sign h1,
+.sign h2 {
+  margin: 0;
+  font-size: clamp(32px, 9vw, 52px);
+  line-height: 1.05;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.sign p {
+  margin: 8px auto 0;
+  max-width: 30ch;
+}
+
+/* ---------- Envelope buttons (the envelopes are drawn on the canvas) ---------- */
+.envelope {
+  position: absolute;
+  border: 0;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.envelope span {
+  flex: none;
+  background: var(--paper);
+  padding: 2px 8px;
+  font:
+    500 15px/1.3 "Pixelify Sans",
+    monospace;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 #3b1a3855;
+}
+.envelope.is-opened span {
+  background: var(--red);
+  color: #fff;
+}
+
+/* ---------- The letter ---------- */
+dialog {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: #2a1030d9;
+  color: var(--ink);
+  overflow: hidden;
+}
+dialog::backdrop {
+  background: none;
+}
+.letter-stage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+}
+.paper {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 460px);
+  max-height: 62vh;
+  overflow-y: auto;
+  background: var(--paper);
+  padding: 24px 22px;
+  box-shadow:
+    0 -4px 0 #e6cfa9 inset,
+    0 8px 0 #0004;
+  visibility: hidden;
+}
+.paper.is-out {
+  visibility: visible;
+  animation: pop-out 0.45s steps(7);
+}
+@keyframes pop-out {
+  from {
+    transform: translateY(60%) scale(0.25);
+  }
+}
+.paper h2 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.08;
+}
+.paper time {
+  display: block;
+  color: #a8142f;
+  margin-top: 4px;
+}
+.paper p {
+  margin: 14px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* Photos sit in a row. If there's more than 1, you can swipe sideways. */
+#letter-photos {
+  display: flex;
+  gap: 14px;
+  margin: 14px -8px 0;
+  padding: 6px 8px 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+#letter-photos:empty {
+  display: none;
+}
+#letter-photos img {
+  flex: none;
+  max-width: 86%;
+  height: min(300px, 34vh);
+  margin: 0 auto;
+  border: 8px solid white; /* the polaroid frame */
+  border-bottom-width: 26px;
+  box-shadow: 0 4px 0 #3b1a3833;
+  object-fit: cover;
+  scroll-snap-align: center;
+}
+#big-envelope {
+  width: 216px;
+  height: 192px;
+  image-rendering: pixelated;
+  margin-top: -34px;
+  flex: none;
+}
+#letter-close {
+  border: 0;
+  background: var(--red);
+  color: #fff;
+  font-size: 19px;
+  min-height: 48px;
+  padding: 8px 22px;
+  box-shadow: 0 5px 0 #7d1029;
+  flex: none;
+  margin-top: 6px;
+}
+#letter-close:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #7d1029;
+}
+
+/* Short screens get a smaller envelope */
+@media (min-height: 501px) and (max-height: 600px) {
+  #big-envelope {
+    width: 108px;
+    height: 96px;
+    margin-top: -16px;
+  }
+}
+
+/* ---------- Arrow buttons and the counter ---------- */
+.arrow {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: 58px;
+  height: 58px;
+  border: 0;
+  padding: 0;
+  background: var(--red);
+  box-shadow: 0 5px 0 #7d1029;
+  display: grid;
+  place-items: center;
+}
+.arrow:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #7d1029;
+}
+.arrow[hidden] {
+  display: none;
+}
+.arrow svg {
+  width: 28px;
+  height: 28px;
+  fill: #fff;
+}
+#previous {
+  left: 14px;
+}
+#next {
+  right: 14px;
+}
+#previous svg {
+  transform: scaleX(-1);
+}
+#counter {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  background: var(--paper);
+  padding: 5px 12px;
+  font:
+    500 16px/1.3 "Pixelify Sans",
+    monospace;
+  box-shadow: 0 4px 0 #3b1a3855;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- Walking intro ---------- */
+
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  transition: opacity 0.8s;
+  image-rendering: pixelated;
+}
+#intro.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Different screens ---------- */
+
+/* Phone held upright */
+@media (max-width: 600px) {
+  .envelope span {
+    font-size: 17px;
+    padding: 4px 10px;
+  }
+  .letter-stage {
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .paper {
+    max-height: 60vh;
+    max-height: 60dvh;
+    font-size: 24px;
+    padding: 22px 20px;
+  }
+  #letter-close {
+    width: 100%;
+    max-width: 460px;
+    min-height: 56px;
+    font-size: 21px;
+  }
+}
+
+/* Phone held sideways */
+@media (max-height: 500px) {
+  .sign {
+    top: 10px;
+  }
+  .sign h1,
+  .sign h2 {
+    font-size: 28px;
+  }
+  .sign p {
+    margin-top: 2px;
+    font-size: 19px;
+    max-width: none;
+  }
+  .arrow {
+    width: 48px;
+    height: 48px;
+    bottom: 10px;
+  }
+  #counter {
+    bottom: 12px;
+  }
+  .letter-stage {
+    padding: 10px 16px;
+  }
+  .paper {
+    width: min(100%, 620px);
+    max-height: calc(100dvh - 86px);
+    padding: 16px 20px;
+  }
+  #big-envelope {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 216px;
+    height: 192px;
+    margin: -120px 0 0 -108px;
+  }
+  #letter-close {
+    min-height: 46px;
+    margin-top: 10px;
+  }
+}
+
+/* Computer */
+@media (min-width: 900px) and (min-height: 620px) {
+  .sign h1,
+  .sign h2 {
+    font-size: 64px;
+  }
+  .sign p {
+    font-size: 28px;
+    max-width: 34ch;
+  }
+  .envelope span {
+    font-size: 19px;
+    padding: 4px 12px;
+  }
+  .paper {
+    width: 620px;
+    font-size: 26px;
+    padding: 32px 36px;
+  }
+  .paper h2 {
+    font-size: 40px;
+  }
+  #big-envelope {
+    width: 288px;
+    height: 256px;
+    margin-top: -46px;
+  }
+  #letter-close {
+    font-size: 22px;
+    min-height: 54px;
+    padding: 8px 30px;
+  }
+  .arrow {
+    width: 64px;
+    height: 64px;
+    bottom: 24px;
+  }
+  #previous {
+    left: 28px;
+  }
+  #next {
+    right: 28px;
+  }
+  #counter {
+    bottom: 36px;
+    font-size: 19px;
+  }
+}
+
+/* Only when there's a mouse */
+@media (hover: hover) and (pointer: fine) {
+  .envelope:hover span,
+  .envelope:focus-visible span {
+    background: var(--red);
+    color: #fff;
+  }
+  .arrow:hover,
+  #letter-close:hover {
+    background: #ec3a58;
+  }
+}
+
+/* For people who turn off animations */
+@media (prefers-reduced-motion: reduce) {
+  .paper.is-out {
+    animation: none;
+  }
+}
+  </style>
+</head>
+<body>
+
+  <!-- You 2 walking apart. It removes itself when it's done -->
+  <canvas id="intro" aria-hidden="true"></canvas>
+
+  <!-- Everything you see in the walk is drawn on this -->
+  <canvas id="view" aria-hidden="true"></canvas>
+
+  <!-- An invisible, really wide area on top that you scroll -->
+  <main id="walk" tabindex="0" aria-label="Timeline. Swipe, scroll or use the arrow keys to move along the string.">
+    <div id="world"></div>
+  </main>
+
+  <button class="arrow" id="previous" aria-label="Go back">
+    <svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1z"/></svg>
+  </button>
+  <p id="counter" aria-live="polite"></p>
+  <button class="arrow" id="next" aria-label="Go to the next envelope">
+    <svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1z"/></svg>
+  </button>
+
+  <!-- The letter that opens -->
+  <dialog id="letter" aria-labelledby="letter-title">
+    <div class="letter-stage">
+      <article class="paper" id="paper">
+        <h2 id="letter-title"></h2>
+        <time id="letter-date"></time>
+        <div id="letter-photos"></div>
+        <p id="letter-note"></p>
+      </article>
+      <canvas id="big-envelope" width="72" height="64" aria-hidden="true"></canvas>
+      <button id="letter-close">Keep going</button>
+    </div>
+  </dialog>
+
+  <script>
+/* =====================================================================
+   EDIT THIS PART! Your dates, notes, and settings.
+   =====================================================================
+
+   To add an envelope, copy 1 addEnvelope block and change the words.
+   They show up in the order you write them, and the string gets longer
+   by itself.
+
+     date    the little tag under the envelope
+     title   the heading on the letter
+     note    your thoughts. Keep the ` marks. New lines work.
+     color   (optional) envelope colour, like "#f7b8c4"
+     photos  (optional) pictures above the note, as many as you want
+
+   PHOTOS: make a folder called "photos" beside this file, put your
+   pictures in it, and write their names like this:
+
+     photos: ["photos/first-date.jpg", "photos/dinner.jpg"],
+*/
+
+const envelopes = [];
+
+function addEnvelope(info) {
+  envelopes.push(info);
+}
+
+addEnvelope({
+  date: "09/06/2026",
+  title: "CWS Day",
+  photos: ["photos/cws1.jpg", "photos/cws2.jpg", "photos/cws3.jpg", "photos/cws4.jpg"],
+  note: `I lowk was plotting on u on CWS day. I kinda made it a goal to actually talk to u that day and i'm so glad I did. For some reason I thought u were gonna try to talk to me too but u didn't, BUTTT i'm just gonna tell myself it's bc u were busy being a chairperson and everything. Soooo, me and Gabie had to take matters into our own hands and we told our officers that we should go look at other booths!!! Specifically the one right across us? I remember coming up to your booth and u IMMEDIATELY leaving to play volleyball, I fr LOL'd. But we ended up staying and lowk taking over one of ur tables bc atp basically all our officers were at ur booth LOL. At some point u came back but still didn't come up to me soooo I had to look for an opportunity myself. I remember u talking to Desean and I think we were making fun of him and I thought "This is my specialty", and I budded into ur convo and we FINALLY started talking. Lowk idek where Desean went after that. 
+  
+  After that I think we went to look at my booth (bc it was lowk funner) and then we flew that freaking kite. I was lowk scared bc I didn't know if you wanted me to run, bc bbg don't run. And u did but not for that long which was good. I remember it being funny bc there was literally ZERO wind out there so you had to just constantly run to keep that poor kite up. But I remember watching you run around me and thinking u were kinda cute. After that my officers called me over to help them clean up UGHH, and we never saw each other again. JK bc I ended up knocking on ur freaking car window to give u life size Michael, and then u asked me out to watch the Odessy (which took us sooo long to acc do btw). I think I can tell u this now but lowk was not a fan of watching a movie for first date. But lucky for u we didn't end up doing that. OH fun fact that I can now say but I accidently recorded part of that convo, it's somewhere on my phone. 
+
+  We ended up texting till late that night AND THEN U TOLD ME U HAD A HIKE THEN A SHIFT THE NEXT DAY. I lit thought girl wth u doing here. I honestly thought I wouldn't hear from u till the end of the day, since u were soo busy but u ended up texting me throughout the day and even sent me pictures of ur hike, which I ate up clearly. Honestly, I wasn't sure if we'd hit it off bc I thought we were very different, like I wasn't sure if we'd have anything to talk about LOL, but we clicked to well and so fast and i'm so happy. I fr underestimated our ability to yap for hours.`,
+
+});
+
+addEnvelope({
+  date: "09/09/2026",
+  title: "You Picked Me Up From Practice???",
+  photos: ["photos/pick1.jpg", "photos/pick2.jpg", "photos/pick3.jpg", "photos/pick4.jpg"],
+  note: `I genuinly was going through withdrawal bc it was my first week without a car PLUS I jsut started a new job :(( I remember complaining a lot about prolly everything that day, as I do. Now looking back, like poor Calvin u fr jsut met this girl and she's already crashing out. But before my practice started u asked me what time my practice would end and I told u. I remember wondering why you'd ask and even laughing at the idea that you'd pick me up bc no way, we lit jsut met 3 days ago. But my practice ended, I went straight to the bathroom to change bc I didn't want to walk home in a dress, and u asked me if I needed a ride while I was mid changing then proceeded to be like ur taking too long im otw. My jaw fr dropped bc wdym, I felt bad bc im extrememly out of ur way, buttt ngl i was excited to see u. We got Mcdonalds then talked in ur car for HOURS. Also that car was hot af i'm surprised we could breathe in there. I opened up to u about my mom, which you took so well esp after now knowing that u don't know many ppl with this not so happy relationships with their parents. But I really appreciate u letting me open up to u about that esp so early on, and I remember feeling so comfortable with u. It's honestly crazy to me that that was the first time we've ever really hung out, bc it felt so natural, PLUS we met just three days before that. OMGE i also remember seeing that text from your mom saying to go home bc we'll see each other on sat anyways, and I was so shocked ur mom knew we were going on a date bc we both know my mom wasn't gonna know. I also thought that was cute tbh. Ahhh that day was sooo nice and u literally made my day sooo much better, and i'm trulytrulytruly incredibly grateful for you.`,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "09/12/2026",
+  title: "Our first date",
+  photos: ["photos/date1.jpg", "photos/date2.jpg", "photos/date3.jpg", "photos/date4.jpg", "photos/date5.jpg", "photos/date6.jpg"],
+  note: `I was so excited but nervous for this day. I dnt know why exactly I was nervous bc we've already hung out before this and we've been talking like non stop everyday. But idk I think it was a big deal to me. I was lowk crashing out on what to wear before our date. And if u know me then u know that I made it everyones problem. Me and Gabie went to the mall before that to find someting last minute to wear but lowk couldn't find anything, BUTTT I made friends with the girl from Oak n Fort and we besties now. But yeh I got home late bc of that and was still crashing out. So while I was doing my makeup Gabie was doing my hair, and then I told u to take ur time and u fr didn't so I came out late and I felt so bad and I lowk was sweating.
+  
+  The date itself was amazing, I remember getting in ur car and other than the fact that I was sweating balls, my nerves lowk disapeared. U looked soo handsome, ESP with ur cute little pimple patch above ur lip. It sucks that everything was closing when we got to Fort Langley, but it was nice that we got to walk around and just talk.We were sitting by the train tracks and were just talking and I remember feeling soooo comfy but also soo uncomfy bc of the bugs. I told u to race the train as it came by and u did it? And lowk u were fast? And lowk that's another thing that worked on me. Also when I wrapped my arm around yours for the first time and after that u always put your arm out for me to hold, I also ate that up. After we got pho and u asked if I wanted to go to the beach I was sooo grateful bc I lowk didn't want the day to end yet. Also im glad were on the same page about not eating in Fort Langley bc lowk I wasn't feeling the food. 
+  
+  When we got to White Rock I really needed to pee, and I know its a small thing but it was sweet that u were really trying to find me a bathroom, even tho I fully could've held it in. But good thing u did bc we found that ice cream place with the freaking YUM ube ice cream. Omgee I remember ur mom texted u again and was asking where u were and then I asked u if ur parents always wait up for u, bc im not really used to that, and u were like not usually but I think my moms jsut really excited to hear about the date. And I thought that was soo cute, and it was nice to hear that ur close to ur mom enough to tell her about these things. 
+  
+  Ugh our whole date was just us yapping and I felt so comfy and happy and it was realllyy nice. Thank you for taking me out :(((`,
+});
+
+addEnvelope({
+  date: "09/21/2026",
+  title: "You Took Me Out bc I Didn't Feel Good :((",
+  photos: ["photos/sick1.jpg"],
+  note: `Omgee I know u know I just love complaining. But it was sooo sweet of u to take me out bc I didn't feel well that day. I think I was on my period plus my project was prolly in shambles and all I had to say was I want ice cream and u were like okay me too imma get u and it was soooo sweet and it truly made my day. I ended that day feeling  a million times better than it started, and it's been like that with u. Just talking to u and being just makes my day,`,
+  color: "#bfe0ee",
+});
+
+addEnvelope({
+  date: "10/03/2026",
+  title: "We held hands",
+  photos: ["photos/hands1.jpg", "photos/hand2.jpg"],
+  note: `FUN FACT literally before we held hands for the first time, I was lowk kinda talking to Michael about how we haven't held hands yet. Prolly bc he kept asking if we've kissed and I would bruh we haven't even held hands. ANYWAYS conviently after that convo u hold my hand. I remember coming home and telling Gabie that u held my hand and Gabie lit saying "MICHAEL U SNITCH", I was lit soooo embarrassed bc I was like no way u think i'm desperate. We cleared it up with Michael tho and he said he not a snitch, sooo ig u did that on ur ownnn. But it was really nice despite the misundersatnding LOL, and u said U felt closer after that point and honestly I felt the same. And esp after finding out u did that on ur own, it felt good hahah `,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "10/05-06/2026",
+  title: "The Odessey and KISS?",
+  photos: ["photos/kiss1.jpg"],
+  note: `FINALLYY we watched the Odessey. I lowk knew nothing about that world but I really enjoyed the movie and I loved listening to u talk about it. I always enjoyed hearing u talk about the random things u learned in school and just know? U have a lot of fun facts in that beautifully humongous head of yours and I eat it up. I remember during the movie I stopped leaning my head on ur shoulder and u kept looking at and I wondering wth u looking at. Then u pulled my head back on ur shoulder and I fr kilig. 
+  
+  ANYWAYS the kiss???? First of all I remember I was talking to Min on the phone trying to listen to him talk about his newly official GF which is a freaking big deal btw, and then I look over at u and ur trying to hold my hand and ur looking at me with ur freaking eyes and all of a sudden i'm nervous and distracted and so I hide behind the chair so I can't see u freak. But the kiss. I AM SOOOO SORRY FOR FLINCHING AWAY WHEN U FIRST WENT IN MY BAD FR KING. I hoenstly dk why I was so nervous that day, it really felt like my first kiss AHHHHH. Like after we kissed I literally was shaking idk if u noticed, honestly u didn't have to bc I was verbally telling u. I'm still so embarrased about that LOLL. And it was so bad bc I proceded to tell u about everything I was overthinking about. But omge u took it so well, u were so understanding and I lowk fell harder. I remember I asked u if u thought I was crazy or sum (which was crazy of me) and u said ofc not overthinking is human and natural, and just bc u are overthinking about this and i'm not it doesn't mean it's necessarily a bad thing. And then I was on the ground, I tripped, shoes flew off my feet, all my belongings scattered. Ughhh ur literally perfect and I know I overthink a lot and i'm always in my head but you've NEVER made me feel bad about it. You always know how to calm me down and are always willing to talk it out to ease my mind.`,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "10/31/2026",
+  title: "BOO",
+  photos: ["photos/halloween1.jpg", "photos/halloween2.jpg", "photos/halloween3.jpg"],
+  note: `I'm so glad we spent Halloween tgt it was soo fun. I hope u had fun even tho I lowk used u as a human shield. I honestly didn't think i'd be scared but it lowk made it more fun. We have yet to watch a horror movie tgt BTW. We also need to hang out more with my sister, i'm surprised we haven't been already tbh. But ig we will more when I move out YAYYY. BUT YESS that was soo fun and lowk Gabie's skull makeup on u wasn't that bad LOLL, u looked good. I also notice how u always try to talk to Gabie which is really sweet, prolly bc u know the feeling of being a third wheel. Which is good bc I could honestly care less JK.`,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "11/07/2026",
+  title: "Fort Langley pt. 2",
+  photos: ["photos/fort1.jpg", "photos/fort2.jpg", "photos/fort3.jpg", "photos/fort4.jpg",],
+  note: `WAIT if were being fully honest with each other rn at this very moment in time, I fully thought u were gonna ask me to be ur gf this day LOLL. Only bc u realllyy wanted to go back to Fort Langley even tho it fully was gonna rain, so I was like hmmm. But I had so much fun that day, we finally got to go to the stationary store we wanted to go to LOLL, and it was fun just walking around and exploring with you. SORRY for making u wait again after hanging out with Ophelia, it fr a misunderstanding and tbh I should've known from when I told u to take ur time the first time. WAIT realization thats so funny the same thing happened last time we went to Fort Langley. Ugh I love hanging out with u and that day was so much fun.
+  
+  Also I KNOWW this is literally bare min but I appreciate u respecting my boundaries and allowing me to feel comfortable and safe enough to even have that conversation with u. I also want to say thank you for also being vulnerable with me that day and I really appreciate it. I honestly lowk just a little bit felt honeoured u trusted me, and it also made me feel like u were being more serious about me too.`,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "11/25/2026",
+  title: "WERE OFFICIAL",
+  photos: ["photos/official1.jpg"],
+  note: `This whole week felt like a high tbh. It felt so nice being able to call u my bf tbh and my sisters lowk got sick of it. AND meeting ur parent ahhh i'm so glad that went well, I hope they like me :((. Ur family's soo nice, it was so nice seeing u guys tgt and ur dynamic. I'm excited to get closer to ur family overtime and be more integrated in your life. Thank you again for asking me and letting me meet ur parents, it really made me feel so special. AHHHHH so i'm a girlfriend?`,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "12/09/2026",
+  title: "Mr. Chairperson",
+  photos: ["photos/watcher1.jpg", "photos/watcher2.jpg", "photos/watcher3.jpg",],
+  note: `This day was sooooo nice. We literally spent a WHOLE day tgt and I loved it. We still gotta make those brownies tho. THANK YOU for cooking me breakfast that was sooo sweetttt and so yum. It was such a chill and relazing day and I felt so comfy cuddling and watching Harry Potter with u. And then we went to ur watcher thing and it was really nice meeting all ur officers and watching u as a chairperson, esp on actual tg day. I know I said this before but i'm sooooo proud of u, u truly deserve to be chairperson and you and Mae are doing an amazing job. The heart and care u put into your office is soo inspiring and I hope ur starting to feel more confident in yourself about this. I'm glad I could help ease some nerves on tg day but honestly I did nothing u did that on your own and you should be proud of yourself. I'm excited to watch u grow as a chairperson and leader and I hope u know that i'll always be there to support u whenever u need me.`,
+  color: "#f7b8c4",
+});
+
+addEnvelope({
+  date: "12/22/2026",
+  title: "1 Month dinner",
+  photos: ["photos/month1.jpg", "photos/month2.jpg", "photos/month3.jpg", "photos/month4.jpg",],
+  note: `AHHHHHHHHHH omgee this day was so perfect. Thank u for taking me out and for the flowers and the gifts, u really spoiled me and u really didn't have to :((( u had a freaking headache too I felt so bad. I really felt loved that day. Our dinner was so nice, thank you for choosing and booking the placee. I literally stare at the flowers like 24/7 I lowk think u drugged them. AND I LOVEEE the cow omg, its literally my favourite cow too and i've been wanted to get something weighted so like u read my mine on that one. And u got my fav candy and the watermelon drink is soo yummm, plus a new smiski addition to my desk bc I lowk been wanting to get more. And your card was so sweet too ahhhhhh i'm literally so obsessed with you.`,
+  color: "#f7b8c4",
+});
+
+
+const SETTINGS = {
+  walkingIntro: true, // you 2 walking apart at the very start. false turns it off
+  introColor: "#ffc9d6", // the plain colour behind you 2 at the start
+
+  startTitle: "Follow the red string",
+  startText: "Swipe to follow it. Tap the envelopes to open.", // on phones
+  startTextPC: "Scroll or use the arrow keys. Click the envelopes to open.", // on computers
+
+  endTitle: "Happy One Month <3",
+  endColor: "#ffc9d6", // the plain colour behind you 2 at the end
+
+  lastNote: {
+    tag: "1 last note",
+    title: "Happy 1 month <3",
+    date: "12/25/2026",
+    note: `HAPPY ONE MONTH!!!! We haven't known each other for that long and thats really crazy to think about, but i'm sooo grateful I met u and I can't wait to spend MANYYY more months with u. I know u were worried that u weren't doing enough for me, and i'm sorry if I don't express how much u do for me or how I feel about u enough, but I hope this brain dump helps ease your mind a little. U truly bring me so much hapiness and I really see u as a blessing in my life. You are one of the many things i'm grateful for this year, you made my life so much more bright and i'm so excited to spend more time with u and learn more about u. You're enough and I know you're a little lost rn but you'll figure it out and i'll do my best to help u as u do. I care about you soooo much and i'll support u in anything u do. Thank you for just being u, i'm forever obsessed with u and theres literally no getting rid of me atp <33`,
+  },
+};
+  </script>
+
+  <script>
+/* =====================================================================
+   1. SMALL TOOLS
+   Little helpers that the other parts use.
+   ===================================================================== */
+
+const COLORS = {
+  outline: "#3b1a38",
+  string: "#ef2f50",
+  stringShadow: "#8c1230",
+  heart: "#f03a5c",
+  heartShine: "#ffc2cd",
+  paper: "#fff3de",
+};
+
+// Some people turn off animations on their device. Then we keep things still.
+const calmMode = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// True on computers with a mouse, false on phones.
+const hasMouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+// ---------- Maths ----------
+
+// Keeps a number between min and max.
+function clamp(value, min = 0, max = 1) {
+  return Math.min(max, Math.max(min, value));
+}
+
+// Goes from start to end. amount 0 gives start, 1 gives end, 0.5 is halfway.
+function mix(start, end, amount) {
+  return start + (end - start) * amount;
+}
+
+// Turns a steady 0 to 1 into one that starts and stops gently.
+function ease(amount) {
+  return amount * amount * (3 - 2 * amount);
+}
+
+// Looks random, but the same seed always gives the same number (0 to 1).
+// Math.random() would make the string change shape on every frame.
+function steadyRandom(seed) {
+  const n = Math.sin(seed * 127.1 + 11.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+// Mixes 2 hex colours, like mixColors("#ffffff", "#000000", 0.5).
+function mixColors(first, second, amount) {
+  const toNumbers = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const a = toNumbers(first);
+  const b = toNumbers(second);
+  const mixed = a.map((value, i) => Math.round(mix(value, b[i], amount)));
+  return "#" + mixed.map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- Drawing ----------
+// "ctx" is a canvas context, the thing you draw with.
+
+// 1 solid rectangle. Almost everything here is made of these.
+function drawBox(ctx, color, x, y, width, height) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), width, height);
+}
+
+// Makes a hidden canvas and draws on it once, so it can be reused like a picture.
+function makeCanvas(width, height, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext("2d"));
+  return canvas;
+}
+
+const HEART_SHAPE = [
+  ".##.##.",
+  "#######",
+  "#######",
+  ".#####.",
+  "..###..",
+  "...#...",
+];
+
+function drawHeart(ctx, x, y, pixelSize, color) {
+  HEART_SHAPE.forEach((row, rowIndex) => {
+    [...row].forEach((letter, columnIndex) => {
+      if (letter === "#") {
+        drawBox(ctx, color, x + columnIndex * pixelSize, y + rowIndex * pixelSize, pixelSize, pixelSize);
+      }
+    });
+  });
+}
+
+// Draws the red string through a list of [x, y] points.
+function drawThread(ctx, points) {
+  const pixels = [];
+
+  points.forEach(([x, y], i) => {
+    const [previousX, previousY] = points[Math.max(0, i - 1)];
+    const distance = Math.hypot(x - previousX, y - previousY);
+    const steps = Math.max(1, Math.ceil(distance * 2));
+
+    for (let step = 1; step <= steps; step++) {
+      const pixel = [
+        Math.round(mix(previousX, x, step / steps)),
+        Math.round(mix(previousY, y, step / steps)),
+      ];
+      const lastPixel = pixels[pixels.length - 1];
+      const beforeThat = pixels[pixels.length - 2];
+
+      const isSamePixel = lastPixel && lastPixel[0] === pixel[0] && lastPixel[1] === pixel[1];
+      if (isSamePixel) continue;
+
+      // Remove the corner of an "L" so the line stays 1 pixel thin.
+      const makesCorner =
+        beforeThat &&
+        Math.abs(beforeThat[0] - pixel[0]) === 1 &&
+        Math.abs(beforeThat[1] - pixel[1]) === 1;
+      if (makesCorner) pixels.pop();
+
+      pixels.push(pixel);
+    }
+  });
+
+  for (const [x, y] of pixels) drawBox(ctx, COLORS.stringShadow, x, y + 1, 1, 1);
+  for (const [x, y] of pixels) drawBox(ctx, COLORS.string, x, y, 1, 1);
+}
+
+// A smooth curve from start to end. The 2 pull points bend it, like in the
+// pen tool. (It's called a bezier curve if you want to look it up.)
+function curvePoints(start, pull1, pull2, end) {
+  const points = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const s = 1 - t;
+    const along = (axis) =>
+      s * s * s * start[axis] +
+      3 * s * s * t * pull1[axis] +
+      3 * s * t * t * pull2[axis] +
+      t * t * t * end[axis];
+    points.push([along(0), along(1)]);
+  }
+  return points;
+}
+
+
+/* =====================================================================
+   2. PICTURES
+   ===================================================================== */
+
+// Filled in by the pictures at the very bottom of this file.
+const pictures = {};
+
+const CHARACTER_WIDTH = 40;
+const CHARACTER_HEIGHT = 56;
+
+const BACKGROUND_WIDTH = 512;
+const BACKGROUND_HEIGHT = 256;
+const GRASS_ROW = 212; // the row where the grass starts
+
+function loadPicture(source) {
+  const picture = new Image();
+  picture.src = source;
+  return picture;
+}
+
+// Draws a character standing at x, with their shoes at feetY.
+function drawCharacter(ctx, picture, x, feetY) {
+  ctx.drawImage(picture, x - CHARACTER_WIDTH / 2, feetY - 54, CHARACTER_WIDTH, CHARACTER_HEIGHT);
+}
+
+
+/* =====================================================================
+   3. LAYOUT
+   Decides where everything goes. Everything is measured in "art pixels",
+   the big chunky ones. On a phone 1 art pixel is about 4 screen pixels.
+   scene.scale is that number.
+   ===================================================================== */
+
+const canvas = byId("view");
+const ctx = canvas.getContext("2d");
+const scroller = byId("walk"); // the part you swipe
+const world = byId("world"); // the really wide thing inside it
+
+const START_X = 36; // where you stand
+const FIRST_ENVELOPE_X = 104;
+const ENVELOPE_GAP = 84;
+const COUPLE_GAP = 27; // how far apart you 2 stand at the end
+const LAST_ENVELOPE_X = FIRST_ENVELOPE_X + (Math.max(envelopes.length, 1) - 1) * ENVELOPE_GAP;
+
+// These change when the screen size changes. layoutScene() fills them in.
+const scene = {
+  scale: 4,
+  width: 100, // how much fits on the screen
+  height: 190,
+  worldWidth: 600, // how long the whole walk is
+  groundY: 160, // the top of the grass
+  himX: 0, // where he stands
+};
+
+// Every envelope plus the last note, with its place on the string.
+const notes = envelopes.map((envelope, i) => ({
+  ...envelope,
+  tag: envelope.date,
+  x: FIRST_ENVELOPE_X + i * ENVELOPE_GAP,
+  isLast: false,
+  isOpened: false,
+}));
+const lastNote = { ...SETTINGS.lastNote, x: 0, isLast: true, isOpened: false };
+notes.push(lastNote);
+
+// ---------- Making the page elements ----------
+
+function createSign(headingTag, title, text) {
+  const sign = document.createElement("div");
+  const heading = document.createElement(headingTag);
+  const paragraph = document.createElement("p");
+
+  sign.className = "sign";
+  heading.textContent = title;
+  paragraph.textContent = text;
+  sign.append(heading, paragraph);
+  return sign;
+}
+
+// The envelope itself is drawn on the canvas. This is an invisible button on
+// top of it, plus the date tag, so it can be tapped or used with a keyboard.
+function createEnvelopeButton(note) {
+  const button = document.createElement("button");
+  const tag = document.createElement("span");
+
+  button.className = "envelope";
+  button.type = "button";
+  button.setAttribute("aria-label", "Open envelope: " + (note.tag || note.title));
+  tag.textContent = note.tag || "Open";
+  button.append(tag);
+  button.addEventListener("click", () => {
+    if (!wasDragged) openLetter(note);
+  });
+  return button;
+}
+
+const startText = hasMouse ? SETTINGS.startTextPC || SETTINGS.startText : SETTINGS.startText;
+const startSign = createSign("h1", SETTINGS.startTitle, startText);
+const endSign = createSign("h2", SETTINGS.endTitle, "");
+
+world.append(startSign);
+for (const note of notes) {
+  note.button = createEnvelopeButton(note);
+  world.append(note.button);
+}
+world.append(endSign);
+
+// ---------- Placing them ----------
+
+// How far along the walk we are: 0 is the start, 1 is the end.
+function getProgress() {
+  const longestScroll = world.offsetWidth - scroller.clientWidth;
+  return longestScroll > 0 ? clamp(scroller.scrollLeft / longestScroll) : 0;
+}
+
+// Runs once at the start, and again every time the screen changes size.
+function layoutScene() {
+  const progress = getProgress(); // remember our spot, so turning the phone doesn't lose it
+  const screenWidth = innerWidth;
+  const screenHeight = innerHeight;
+
+  // Pick a size where about 190 art pixels fit from top to bottom.
+  scene.scale = Math.max(2, Math.round(screenHeight / 190));
+  scene.width = Math.ceil(screenWidth / scene.scale);
+  scene.height = Math.ceil(screenHeight / scene.scale);
+
+  // Leave enough grass at the bottom for the arrow buttons.
+  const buttonSpace = screenHeight <= 500 ? 46 : 60;
+  scene.groundY = scene.height - Math.max(30, 14 + Math.ceil(buttonSpace / scene.scale));
+
+  // He stands far enough away that you can't see him from the start.
+  scene.himX = Math.max(LAST_ENVELOPE_X + 136, scene.width + 60);
+  const coupleX = scene.himX - COUPLE_GAP / 2;
+  lastNote.x = coupleX;
+  scene.worldWidth = Math.ceil(coupleX + scene.width / 2); // so you 2 end up in the middle
+
+  resizeCanvas();
+  world.style.width = scene.worldWidth * scene.scale + "px";
+  notes.forEach(placeEnvelopeButton);
+  placeSigns(screenWidth, coupleX);
+
+  scroller.scrollLeft = progress * (scene.worldWidth * scene.scale - screenWidth);
+}
+
+function resizeCanvas() {
+  // Twice the art size, so the characters stay sharp.
+  canvas.width = scene.width * 2;
+  canvas.height = scene.height * 2;
+  canvas.style.width = scene.width * scene.scale + "px";
+  canvas.style.height = scene.height * scene.scale + "px";
+  ctx.scale(2, 2);
+  ctx.imageSmoothingEnabled = false; // no blur
+}
+
+function placeEnvelopeButton(note) {
+  const { scale, groundY } = scene;
+  const top = note.isLast ? groundY - 88 : getStringY(note.x);
+  const height = note.isLast ? 34 : 27;
+
+  note.button.style.left = (note.x - 17) * scale + "px";
+  note.button.style.top = top * scale + "px";
+  note.button.style.width = 34 * scale + "px";
+  note.button.style.height = height * scale + 26 + "px"; // 26 is room for the date tag
+}
+
+function placeSigns(screenWidth, coupleX) {
+  const signWidth = Math.min(screenWidth - 32, 560);
+  const startLeft = clamp((screenWidth - signWidth) / 2, 16, 64);
+  const endLeft = coupleX * scene.scale - signWidth / 2;
+
+  for (const [sign, left] of [[startSign, startLeft], [endSign, endLeft]]) {
+    sign.style.top = 19 * scene.scale + "px"; // just under the string lights
+    sign.style.width = signWidth + "px";
+    sign.style.left = left + "px";
+  }
+}
+
+
+/* =====================================================================
+   4. THE RED STRING
+   ===================================================================== */
+
+let stringTime = 0; // in seconds. This is what makes it sway
+
+const STRING_START_X = START_X + 38; // where it reaches its normal height
+
+function getStringEndX() {
+  return scene.himX - COUPLE_GAP - 12; // your hand at the end
+}
+
+// How high the string is at any x. (On a canvas, a bigger y is lower down.)
+function getStringY(x) {
+  let y = scene.groundY * 0.485;
+
+  // A few waves of different sizes. Because they don't line up, it looks natural.
+  y += Math.sin(x / 29 + 1) * 4;
+  y += Math.sin(x / 13.7) * 1.8;
+  y += Math.sin(x / 71 + 2) * 4;
+
+  // Each envelope is a little heavy, so the string dips there.
+  if (envelopes.length) {
+    const nearest = clamp(Math.round((x - FIRST_ENVELOPE_X) / ENVELOPE_GAP), 0, envelopes.length - 1);
+    const distance = Math.abs(x - FIRST_ENVELOPE_X - nearest * ENVELOPE_GAP);
+    const weight = 4 + steadyRandom(nearest + 5) * 4;
+    y += weight * Math.exp(-distance / 11);
+  }
+
+  // A slow drift, like a bit of wind.
+  y += Math.sin(stringTime * 0.9 + x / 23) * 1.1;
+  y += Math.sin(stringTime * 0.55 - x / 41) * 0.9;
+
+  // After the last envelope it comes down to your hand.
+  const dropStart = LAST_ENVELOPE_X + 20;
+  const drop = clamp((x - dropStart) / (getStringEndX() - dropStart));
+  const wobble = Math.sin(drop * Math.PI * 2.5) * 7 * (1 - drop) * Math.min(1, drop * 5);
+  return mix(y, scene.groundY - 4, ease(drop)) + wobble;
+}
+
+// Little loops in some of the gaps between envelopes.
+const loops = [];
+for (let i = 0; i < envelopes.length - 1; i++) {
+  const hasLoop = steadyRandom(i + 31) < 0.72;
+  if (!hasLoop) continue;
+  loops.push({
+    x: FIRST_ENVELOPE_X + (i + 0.38 + steadyRandom(i + 2) * 0.24) * ENVELOPE_GAP,
+    size: 5 + steadyRandom(i + 8) * 4,
+  });
+}
+
+function getLoopPoints(loop) {
+  const points = [];
+  const size = loop.size + Math.sin(stringTime * 0.8 + loop.x) * 0.5;
+  const halfWidth = loop.size * 1.4;
+  const lean = (steadyRandom(loop.x) - 0.5) * 0.9; // tilts it a bit left or right
+
+  for (let i = 0; i <= 40; i++) {
+    const amount = i / 40;
+    const angle = amount * Math.PI * 2;
+    const rise = (1 - Math.cos(angle)) * size;
+    const x = loop.x - halfWidth + amount * halfWidth * 2;
+    points.push([x + Math.sin(angle) * size * 1.5 + rise * lean, getStringY(x) - rise]);
+  }
+  return points;
+}
+
+// A bit of string wrapped across a hand, so it looks like it's being held.
+function drawGrip(ctx, [x, y]) {
+  drawBox(ctx, COLORS.string, x - 1, y, 3, 1);
+}
+
+function drawString(cameraX) {
+  const handY = scene.groundY - 4; // as high as your hands
+  const move = (points) => points.map(([x, y]) => [x - cameraX, y]); // world to screen
+
+  // The long part. We only work out what's on the screen, plus a bit extra.
+  const points = [];
+  const from = Math.max(STRING_START_X, cameraX - 24);
+  const to = Math.min(getStringEndX(), cameraX + scene.width + 24);
+  for (let x = from; x <= to; x++) {
+    const loop = loops.find((l) => Math.abs(x - l.x) < l.size * 1.4);
+    if (loop) {
+      points.push(...getLoopPoints(loop));
+      x = Math.ceil(loop.x + loop.size * 1.4); // skip to the other side of the loop
+    } else {
+      points.push([x, getStringY(x)]);
+    }
+  }
+  drawThread(ctx, move(points));
+
+  // From your hand up to the string at the start.
+  const startHandX = START_X + 12;
+  const joinY = getStringY(STRING_START_X);
+  const sway = Math.sin(stringTime * 1.3) * 2;
+  drawThread(ctx, move(curvePoints(
+    [startHandX, handY - 1],
+    [startHandX + 20, handY + 10],
+    [startHandX - 6 + sway, mix(handY, joinY, 0.7)],
+    [STRING_START_X, joinY]
+  )));
+
+  // The little piece between your hand and his at the end.
+  const myHandX = scene.himX - COUPLE_GAP + 12;
+  const hisHandX = scene.himX - 10;
+  drawThread(ctx, move(curvePoints(
+    [myHandX, handY - 1],
+    [myHandX + 1, handY + 7],
+    [hisHandX - 1, handY + 7],
+    [hisHandX, handY]
+  )));
+
+  // Everywhere a hand is holding it.
+  const hands = [
+    [startHandX, handY - 1],
+    [getStringEndX(), handY],
+    [myHandX, handY - 1],
+    [hisHandX, handY],
+  ];
+  for (const hand of move(hands)) drawGrip(ctx, hand);
+}
+
+
+/* =====================================================================
+   5. ENVELOPES
+   Draws the small ones on the string, and the big one that opens.
+   ===================================================================== */
+
+const DEFAULT_ENVELOPE_COLOR = "#fff0d2";
+
+// ---------- Small envelope ----------
+
+// Adds a dark outline around whatever you draw.
+function makeOutlinedCanvas(width, height, draw) {
+  const drawing = makeCanvas(width, height, draw);
+
+  // The same shape, filled in with 1 dark colour.
+  const shadow = makeCanvas(width, height, (c) => {
+    c.drawImage(drawing, 0, 0);
+    c.globalCompositeOperation = "source-in";
+    drawBox(c, COLORS.outline, 0, 0, width, height);
+  });
+
+  // Put the dark one 1 pixel to each side, then the real one on top.
+  return makeCanvas(width, height, (c) => {
+    c.drawImage(shadow, 1, 0);
+    c.drawImage(shadow, -1, 0);
+    c.drawImage(shadow, 0, 1);
+    c.drawImage(shadow, 0, -1);
+    c.drawImage(drawing, 0, 0);
+  });
+}
+
+function drawSmallEnvelope(c, color, isOpened) {
+  const darker = mixColors(color, "#7a3050", 0.28);
+  const top = 9;
+
+  if (isOpened) {
+    for (let i = 0; i < 7; i++) drawBox(c, darker, 2 + i, top - i, 18 - i * 2, 1); // flap pointing up
+    drawBox(c, "#fffaf0", 5, top - 4, 12, 9); // letter
+    drawBox(c, "#d9b9a8", 7, top - 2, 8, 1); // lines of writing
+    drawBox(c, "#d9b9a8", 7, top, 6, 1);
+  }
+
+  drawBox(c, color, 2, top + 1, 18, 13); // body
+
+  if (isOpened) {
+    for (let i = 0; i < 6; i++) {
+      drawBox(c, darker, 2 + i, top + 1 + i, 1, 1);
+      drawBox(c, darker, 19 - i, top + 1 + i, 1, 1);
+    }
+  } else {
+    for (let i = 0; i < 7; i++) {
+      drawBox(c, darker, 2 + i, top + 1 + i, 2, 1);
+      drawBox(c, darker, 18 - i, top + 1 + i, 2, 1);
+    }
+    drawHeart(c, 8, top + 5, 1, "#d3203f");
+  }
+}
+
+// Each colour is only drawn once, then saved here and reused.
+const savedEnvelopes = {};
+
+function getSmallEnvelope(color, isOpened) {
+  const key = color + isOpened;
+  if (!savedEnvelopes[key]) {
+    savedEnvelopes[key] = makeOutlinedCanvas(22, 24, (c) => drawSmallEnvelope(c, color, isOpened));
+  }
+  return savedEnvelopes[key];
+}
+
+function drawEnvelopesOnString(cameraX) {
+  for (const note of notes) {
+    const x = note.x - cameraX;
+    const isOnScreen = x > -20 && x < scene.width + 20;
+    if (note.isLast || !isOnScreen) continue;
+
+    const isHovered = note.button.matches(":hover");
+    const speed = isHovered ? 9 : 1.6;
+    const amount = isHovered ? 1.4 : 0.8;
+    const sway = calmMode ? 0 : Math.round(Math.sin(stringTime * speed + note.x) * amount);
+
+    const y = Math.round(getStringY(note.x));
+    const picture = getSmallEnvelope(note.color || DEFAULT_ENVELOPE_COLOR, note.isOpened);
+    drawBox(ctx, COLORS.string, x, y, 1, 5); // the bit of string it hangs from
+    ctx.drawImage(picture, x - 11 + sway, y - 3);
+  }
+}
+
+// ---------- Big envelope ----------
+
+const bigCtx = byId("big-envelope").getContext("2d");
+
+// openAmount goes from 0 (closed) to 1 (open, with the letter out).
+function drawBigEnvelope(openAmount, color) {
+  const c = bigCtx;
+  const darker = mixColors(color, "#7a3050", 0.22);
+  const darkest = mixColors(color, "#5a1f40", 0.5);
+  const top = 28;
+
+  const flapAmount = clamp(openAmount / 0.5); // the first half opens the flap
+  const letterAmount = clamp((openAmount - 0.5) / 0.5); // the second half lifts the letter
+  const flapHeight = Math.round(20 * (1 - 2 * flapAmount)); // 20 points down, -20 points up
+
+  c.clearRect(0, 0, 72, 64);
+
+  // Back of the envelope.
+  drawBox(c, COLORS.outline, 7, top - 1, 58, 36);
+  drawBox(c, darkest, 8, top, 56, 34);
+
+  // Once the flap points up, it goes behind the letter.
+  if (flapHeight <= 0) drawFlap(c, flapHeight, top, darker);
+  if (letterAmount > 0) drawRisingLetter(c, Math.round(top + 4 - letterAmount * 26));
+
+  // Front pocket, then its 2 diagonal fold lines.
+  for (let row = 0; row < 34; row++) {
+    const width = Math.min(28, Math.round(row * 1.35));
+    drawBox(c, color, 8, top + row, width, 1);
+    drawBox(c, color, 64 - width, top + row, width, 1);
+  }
+  for (let row = 0; row < 21; row++) {
+    const x = Math.round(row * 1.35);
+    drawBox(c, darkest, 8 + x, top + row, 2, 1);
+    drawBox(c, darkest, 62 - x, top + row, 2, 1);
+  }
+  drawBox(c, darker, 8, top + 32, 56, 2);
+
+  // While it's still closed, the flap goes in front, with the heart on it.
+  if (flapHeight > 0) {
+    drawFlap(c, flapHeight, top, darker);
+    if (flapAmount < 0.3) drawHeart(c, 29, top + flapHeight - 8, 2, "#d3203f");
+  }
+}
+
+// A triangle, drawn 1 row at a time.
+function drawFlap(c, height, top, color) {
+  const rows = Math.abs(height);
+  for (let row = 0; row <= rows; row++) {
+    const halfWidth = Math.round(28 * (1 - row / Math.max(rows, 1)));
+    const y = height > 0 ? top + row : top - row;
+    drawBox(c, COLORS.outline, 36 - halfWidth - 1, y, halfWidth * 2 + 2, 1);
+    if (halfWidth) drawBox(c, color, 36 - halfWidth, y, halfWidth * 2, 1);
+  }
+}
+
+function drawRisingLetter(c, y) {
+  drawBox(c, COLORS.outline, 12, y - 1, 48, 32);
+  drawBox(c, COLORS.paper, 13, y, 46, 32);
+  for (let line = 0; line < 4; line++) {
+    drawBox(c, "#dcb9a4", 18, y + 6 + line * 5, line === 3 ? 20 : 36, 1);
+  }
+}
+
+
+/* =====================================================================
+   6. DRAWING THE WALK
+   drawScene() runs about 60 times a second. Things drawn later go on top.
+   ===================================================================== */
+
+const SHADOW = "#3b1a3844";
+
+// Repeats 1 background picture across the screen, moved left by "shift".
+function drawRepeating(picture, shift, y) {
+  if (!picture.width) return; // it hasn't loaded yet
+
+  // Always a number from 0 to 511, even when shift is really big or negative.
+  const offset = ((Math.round(shift) % BACKGROUND_WIDTH) + BACKGROUND_WIDTH) % BACKGROUND_WIDTH;
+  for (let x = -offset; x < scene.width; x += BACKGROUND_WIDTH) {
+    ctx.drawImage(picture, x, Math.round(y), BACKGROUND_WIDTH, BACKGROUND_HEIGHT);
+  }
+}
+
+// Far things move slower than close things. That's called parallax.
+// 0 doesn't move at all, 1 moves at the same speed as you scroll.
+function drawBackground(cameraX, time) {
+  const y = scene.groundY - GRASS_ROW; // lines up the grass with the ground
+  const cloudDrift = time * 1.5;
+
+  drawBox(ctx, "#ef8aa4", 0, 0, scene.width, scene.height); // in case the sky is too short
+  drawRepeating(pictures.sky, 0, y);
+  drawRepeating(pictures.clouds, cameraX * 0.06 + cloudDrift, y);
+  drawRepeating(pictures.hillsBack, cameraX * 0.12, y);
+  drawRepeating(pictures.hillsMiddle, cameraX * 0.24, y);
+  drawRepeating(pictures.hillsFront, cameraX * 0.4, y);
+  drawRepeating(pictures.lights, cameraX * 0.55, -60); // moved up to the top of the screen
+  drawRepeating(pictures.ground, cameraX, y);
+}
+
+// Near the end, the scenery fades into 1 plain colour.
+function drawPlainEnding(cameraX) {
+  const distanceLeft = scene.worldWidth - scene.width - cameraX;
+  const amount = ease(clamp(1 - (distanceLeft - 8) / 90));
+  if (amount <= 0) return;
+
+  ctx.globalAlpha = amount;
+  drawBox(ctx, SETTINGS.endColor || "#fff8f1", 0, 0, scene.width, scene.height);
+  ctx.globalAlpha = 1;
+}
+
+function drawPerson(picture, worldX, cameraX) {
+  const x = worldX - cameraX;
+  const feetY = scene.groundY + 12;
+  if (x < -24 || x > scene.width + 24) return; // not on the screen
+
+  drawBox(ctx, SHADOW, x - 11, feetY - 1, 22, 3);
+  drawCharacter(ctx, picture, x, feetY);
+}
+
+function drawPeople(cameraX) {
+  drawPerson(pictures.me, START_X, cameraX);
+  drawPerson(pictures.him, scene.himX, cameraX);
+  drawPerson(pictures.me, scene.himX - COUPLE_GAP, cameraX);
+}
+
+function drawEndingHearts(cameraX, time, progress) {
+  endSign.style.opacity = clamp((progress - 0.84) / 0.1);
+
+  const closeness = clamp((progress - 0.9) / 0.1);
+  if (closeness <= 0) return;
+
+  // The big heart gets bigger as you get closer.
+  let size = 1;
+  if (closeness > 0.5) size = 2;
+  if (closeness > 0.95) size = 3;
+
+  const middleX = Math.round(scene.himX - COUPLE_GAP / 2) - cameraX;
+  const left = Math.round(middleX - 3.5 * size);
+  const bounce = calmMode ? 0 : Math.round(Math.sin(time * 3));
+  const top = scene.groundY - 77 + bounce;
+  drawHeart(ctx, left - 1, top + 1, size, COLORS.stringShadow);
+  drawHeart(ctx, left, top, size, COLORS.heart);
+  drawBox(ctx, COLORS.heartShine, Math.round(middleX - 2.5 * size), top + size, size, size);
+
+  // Little hearts that float up and fade out.
+  if (closeness <= 0.95 || calmMode) return;
+  for (let i = 0; i < 7; i++) {
+    const rise = (time * 0.28 + i / 7) % 1; // 0 to 1, then starts over
+    const x = middleX - 32 + steadyRandom(i) * 60 + Math.sin(rise * 9 + i) * 3;
+    const y = scene.groundY - 52 - rise * 50;
+    ctx.globalAlpha = 1 - rise;
+    drawHeart(ctx, x, y, 1, i % 2 ? "#ff7f98" : "#ffffff");
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawScene(now) {
+  const time = calmMode ? 0 : now / 1000; // seconds
+  const cameraX = Math.round(scroller.scrollLeft / scene.scale);
+  const progress = getProgress();
+  stringTime = time;
+
+  drawBackground(cameraX, time);
+  drawPlainEnding(cameraX);
+  drawPeople(cameraX);
+  drawString(cameraX); // after the people, so it's in front
+  drawEnvelopesOnString(cameraX);
+  drawEndingHearts(cameraX, time, progress);
+  updateArrowButtons(progress);
+
+  requestAnimationFrame(drawScene); // do it all again next frame
+}
+
+
+/* =====================================================================
+   7. WAYS TO MOVE
+   Arrow buttons, scroll wheel, arrow keys, and mouse drag.
+   Swiping on a phone already works by itself.
+   ===================================================================== */
+
+const previousButton = byId("previous");
+const nextButton = byId("next");
+
+function getLongestScroll() {
+  return world.offsetWidth - innerWidth;
+}
+
+// The scroll position that puts an envelope in the middle of the screen.
+function getScrollForNote(note) {
+  return clamp(note.x * scene.scale - innerWidth / 2, 0, getLongestScroll());
+}
+
+function scrollToX(left) {
+  scroller.scrollTo({ left, behavior: calmMode ? "auto" : "smooth" });
+}
+
+// ---------- Arrow buttons ----------
+
+// Everywhere the buttons can stop: the start, each envelope, and the end.
+function getStops() {
+  const envelopeStops = notes.filter((note) => !note.isLast).map(getScrollForNote);
+  return [0, ...envelopeStops, getLongestScroll()];
+}
+
+nextButton.addEventListener("click", () => {
+  const stop = getStops().find((x) => x > scroller.scrollLeft + 8);
+  if (stop !== undefined) scrollToX(stop);
+});
+
+previousButton.addEventListener("click", () => {
+  const stop = getStops().reverse().find((x) => x < scroller.scrollLeft - 8);
+  if (stop !== undefined) scrollToX(stop);
+});
+
+// Hides the back button at the start and the next button at the end.
+function updateArrowButtons(progress) {
+  previousButton.hidden = progress < 0.004;
+  nextButton.hidden = progress > 0.996;
+}
+
+// ---------- Scroll wheel ----------
+
+// A mouse wheel goes up and down, so we turn that into sideways.
+scroller.addEventListener("wheel", (event) => {
+  const isSideways = Math.abs(event.deltaX) >= Math.abs(event.deltaY);
+  if (isSideways) return; // a trackpad already does this right
+  event.preventDefault();
+  const lineHeight = event.deltaMode ? 30 : 1; // some browsers count lines, not pixels
+  scroller.scrollLeft += event.deltaY * lineHeight;
+}, { passive: false });
+
+// ---------- Arrow keys ----------
+
+addEventListener("keydown", (event) => {
+  wasDragged = false;
+  if (letterWindow.open) return;
+
+  let direction = 0;
+  if (event.key === "ArrowRight") direction = 1;
+  if (event.key === "ArrowLeft") direction = -1;
+  if (direction === 0) return;
+
+  event.preventDefault();
+  scroller.scrollLeft += direction * scene.scale * 8;
+});
+
+// ---------- Mouse drag ----------
+
+let dragStart = null;
+let wasDragged = false; // so letting go on an envelope doesn't open it
+
+scroller.addEventListener("pointerdown", (event) => {
+  wasDragged = false;
+  const isLeftClick = event.pointerType === "mouse" && event.button === 0;
+  if (isLeftClick) dragStart = { mouseX: event.clientX, scrollX: scroller.scrollLeft };
+});
+
+addEventListener("pointermove", (event) => {
+  if (!dragStart) return;
+  const distance = event.clientX - dragStart.mouseX;
+  if (Math.abs(distance) > 5) wasDragged = true;
+  if (wasDragged) scroller.scrollLeft = dragStart.scrollX - distance;
+});
+
+addEventListener("pointerup", () => {
+  dragStart = null;
+});
+
+
+/* =====================================================================
+   8. OPENING A LETTER
+   ===================================================================== */
+
+const letterWindow = byId("letter");
+const paper = byId("paper");
+const photoRow = byId("letter-photos");
+const closeButton = byId("letter-close");
+
+const OPENING_DELAY = 250; // milliseconds before it starts to open
+const OPENING_TIME = 950; // how long it takes to open
+const OPENING_FRAMES = 12; // fewer frames makes it look more pixel art
+
+let currentNote = null;
+let animationNumber = 0; // goes up each time, so an old animation knows to stop
+
+// Makes 1 polaroid.
+function createPhoto(file, note) {
+  const photo = document.createElement("img");
+  photo.src = file;
+  photo.alt = "Photo from " + (note.date || note.title);
+  photo.addEventListener("error", () => {
+    console.warn("Could not find this photo: " + file);
+    photo.remove();
+  });
+  return photo;
+}
+
+function fillInLetter(note) {
+  byId("letter-title").textContent = note.title || "";
+  byId("letter-date").textContent = note.date || "";
+  byId("letter-note").textContent = note.note || "";
+  closeButton.textContent = note.isLast ? "Close" : "Keep going";
+
+  const files = note.photos || [];
+  photoRow.replaceChildren(...files.map((file) => createPhoto(file, note)));
+  photoRow.scrollLeft = 0;
+}
+
+function openLetter(note) {
+  const color = note.color || DEFAULT_ENVELOPE_COLOR;
+  currentNote = note;
+  fillInLetter(note);
+  paper.classList.remove("is-out");
+  letterWindow.showModal();
+  paper.scrollTop = 0;
+
+  if (calmMode) showPaper(note, color);
+  else playOpening(note, color);
+}
+
+function playOpening(note, color) {
+  animationNumber++;
+  const myNumber = animationNumber;
+  const startTime = performance.now() + OPENING_DELAY;
+
+  function step(now) {
+    if (myNumber !== animationNumber) return; // it was closed early
+
+    const amount = clamp((now - startTime) / OPENING_TIME);
+    drawBigEnvelope(Math.floor(amount * OPENING_FRAMES) / OPENING_FRAMES, color);
+
+    if (amount < 1) requestAnimationFrame(step);
+    else showPaper(note, color);
+  }
+  step(performance.now());
+}
+
+function showPaper(note, color) {
+  drawBigEnvelope(1, color);
+  paper.classList.add("is-out"); // the CSS does the pop out animation
+  note.isOpened = true;
+  note.button.classList.add("is-opened");
+  updateCounter();
+}
+
+function updateCounter() {
+  const opened = notes.filter((note) => note.isOpened && !note.isLast).length;
+  const counter = byId("counter");
+  counter.textContent = `${opened} of ${envelopes.length} opened`;
+  counter.hidden = envelopes.length === 0;
+}
+
+// "Keep going" closes the letter and moves to the next one.
+closeButton.addEventListener("click", () => {
+  letterWindow.close();
+  const nextNote = notes[notes.indexOf(currentNote) + 1];
+  if (!nextNote) return;
+  if (nextNote.isLast) scrollToX(getLongestScroll());
+  else scrollToX(getScrollForNote(nextNote));
+});
+
+// Tapping outside the paper closes it too.
+letterWindow.addEventListener("click", (event) => {
+  if (event.target.className === "letter-stage") letterWindow.close();
+});
+
+letterWindow.addEventListener("close", () => {
+  animationNumber++;
+});
+
+
+/* =====================================================================
+   9. WALKING INTRO
+   ===================================================================== */
+
+const introCanvas = byId("intro");
+
+const WALK_SPEED = 24; // art pixels per second. Smaller is slower
+const STANDING_TIME = 900; // milliseconds before you start walking
+const FRAME_TIME = 100; // milliseconds for each walking frame
+const LONGEST_WALK = 4200; // so it isn't too long on a big screen
+const FADE_TIME = 850;
+const WALK_FRAMES = 8; // pictures in 1 walking loop
+
+// Where your hands are in each walking frame, so the string stays in them.
+const MY_HAND_X = [11, 9, 7, 5, 3, 5, 7, 9];
+const HIS_HAND_X = [-12, -11, -8, -5, -4, -5, -8, -11];
+const HAND_Y = [-16, -17, -17, -16, -16, -17, -17, -16];
+
+// How long until it fades: enough time to walk off the screen.
+function getIntroLength(width) {
+  const walkOffTime = ((width / 2 + 8) / WALK_SPEED) * 1000;
+  return STANDING_TIME + Math.min(LONGEST_WALK, walkOffTime);
+}
+
+function drawIntro(ctx, width, height, milliseconds) {
+  const walkTime = Math.max(0, milliseconds - STANDING_TIME);
+  const walked = (walkTime / 1000) * WALK_SPEED;
+  const middle = width / 2;
+  const feetY = Math.round(height * 0.66);
+  const myX = Math.round(middle - 13 - walked);
+  const hisX = Math.round(middle + 14 + walked);
+
+  drawBox(ctx, SETTINGS.introColor, 0, 0, width, height);
+  drawBox(ctx, "#3b1a3830", hisX - 11, feetY - 1, 22, 3); // shadows
+  drawBox(ctx, "#3b1a3830", myX - 11, feetY - 1, 22, 3);
+
+  // Where your hands are when you're just standing.
+  let myHand = [myX + 12, feetY - 17];
+  let hisHand = [hisX - 10, feetY - 16];
+
+  if (walkTime === 0) {
+    drawCharacter(ctx, pictures.him, hisX, feetY);
+    drawCharacter(ctx, pictures.me, myX, feetY);
+  } else {
+    const frame = Math.floor(walkTime / FRAME_TIME) % WALK_FRAMES;
+    drawWalker(ctx, pictures.himWalking, hisX, feetY, frame);
+    drawWalker(ctx, pictures.meWalking, myX, feetY, frame);
+    myHand = [myX + MY_HAND_X[frame], feetY + HAND_Y[frame]];
+    hisHand = [hisX + HIS_HAND_X[frame], feetY + HAND_Y[frame]];
+  }
+
+  // The string goes on last, so it's in front of you 2.
+  drawThread(ctx, getIntroStringPoints(myHand, hisHand, milliseconds));
+  drawGrip(ctx, myHand);
+  drawGrip(ctx, hisHand);
+}
+
+// The walking pictures have 8 frames side by side. This draws just 1 of them.
+function drawWalker(ctx, picture, x, feetY, frame) {
+  ctx.drawImage(
+    picture,
+    frame * CHARACTER_WIDTH, 0, CHARACTER_WIDTH, CHARACTER_HEIGHT,
+    x - CHARACTER_WIDTH / 2, feetY - 54, CHARACTER_WIDTH, CHARACTER_HEIGHT
+  );
+}
+
+// It droops when you're close and gets straighter as you get farther apart.
+function getIntroStringPoints([fromX, fromY], [toX, toY], milliseconds) {
+  const distance = Math.abs(toX - fromX);
+  const droop = distance < 50 ? 5 + distance * 0.12 : Math.max(3, 11 - (distance - 50) * 0.07);
+  const steps = Math.max(60, Math.ceil(distance * 3));
+  const points = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const amount = i / steps;
+    const middleness = Math.sin(amount * Math.PI); // 0 at your hands, 1 in the middle
+    const wiggle = Math.sin(amount * 9 + milliseconds / 330) * middleness * 1.3;
+    points.push([
+      mix(fromX, toX, amount),
+      mix(fromY, toY, amount) + middleness * droop + wiggle,
+    ]);
+  }
+  return points;
+}
+
+function playIntro() {
+  const introCtx = introCanvas.getContext("2d");
+  let startTime = null;
+  let isLeaving = false;
+
+  function leave() {
+    if (isLeaving) return;
+    isLeaving = true;
+    introCanvas.classList.add("is-leaving"); // the CSS fades it out
+    setTimeout(() => introCanvas.remove(), FADE_TIME);
+  }
+
+  function step(now) {
+    if (startTime === null) startTime = now;
+    const { scale, width, height } = scene;
+
+    if (introCanvas.width !== width * 2 || introCanvas.height !== height * 2) {
+      introCanvas.width = width * 2;
+      introCanvas.height = height * 2;
+      introCanvas.style.background = SETTINGS.introColor;
+      introCanvas.style.width = width * scale + "px";
+      introCanvas.style.height = height * scale + "px";
+      introCtx.scale(2, 2);
+      introCtx.imageSmoothingEnabled = false;
+    }
+
+    const elapsed = now - startTime;
+    drawIntro(introCtx, width, height, elapsed);
+    if (elapsed > getIntroLength(width)) leave();
+    if (introCanvas.isConnected) requestAnimationFrame(step);
+  }
+
+  introCanvas.addEventListener("click", leave);
+
+  // Wait until you 2 have loaded, so nobody is missing.
+  const people = [pictures.me, pictures.him, pictures.meWalking, pictures.himWalking];
+  const loading = people.map((picture) => picture.decode().catch(() => {}));
+  Promise.all(loading).then(() => requestAnimationFrame(step));
+}
+
+
+/* =====================================================================
+   10. START
+   The very last lines of this file call start().
+   ===================================================================== */
+
+function start() {
+  layoutScene();
+  addEventListener("resize", layoutScene);
+
+  updateCounter();
+  requestAnimationFrame(drawScene);
+
+  if (SETTINGS.walkingIntro && !calmMode) playIntro();
+  else introCanvas.remove();
+}
+  </script>
+
+  <!-- Your pictures, saved as text so everything fits in 1 file. Leave this part alone.
+       To swap one, you can put a file name between the quotes, like "art/me.png". -->
+  <script>
+pictures.me = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAA4CAYAAACPKLr2AAADwklEQVR4Xu2Yz0tVQRTHp5CCAqFf1hMtI0xLrZC0sB8UlbmKIBIzKspWLYJwEf4F0sJNi1aVWWRiBNWmsCCIktKISs1fJJYPXxq0yAoKyThjZ955986dX/eZIH5gePfOz++cM2dm3mVslllmUTInrH3yVuRP6Pro+tzpPI5zQxT2K+W3Th+bPz6P13ERai3QRpgXEGor0kogiEOL5WSt9wnoHXwv8mg5zbcVaSwwSBwd3BQbkU4Ck4GpyLkmg1Hr/W+MBJrw5EI5T8nGyMUqC6pE7T7fHKjX1MWhBJbmLhYCak7uTRBTW/9YvLf0fHXecrQCg6xn606ZNU2smOKyZkAcDtg/1MuyM3N8gqEcywDaxgZlkLiuPS9B1oZNX3eWh45isF4QqjJTlALh3MSDPojyDUtF0fDHYZ4QWoZuppisQWWQoIvhXKVHmm2AULzBohNp7OL+1tPs9ZVlPMEgC0cX8IR0Xe2QPtN6GTtSRR+yy4YMY4FAYdUX0Udx3TX2I+2neM87VcBFQoJnBOpAQsvRPkwI3GZoBIN7x7rj4hAc9OaZ7Txr0Z4l/Jeuw6OXnon6Y933fJowkoPuiVYWBPfKoCIosnzsw/SaFmhBmBG1InXNofIjQkdj0w3+nL4q3W+dP+OssuKYyC+suuWrowsSoygGvJFMRdYcaGcFlT0Jg3c05rLa+0UJeXea7QVqXVxcMrm+VIA4EITAs1cwiqPRa9K3VqAMaj0EBH16XsHT/nPffc1kbYCNO4uVx51WYFvrZBTSRT0UHfKtQWDltiaeEFyfAG2DYN8qtAK9oFtkAwaBdaGtLHpVVtQKzFy9RjuwCtVEQq1B2TUIxba/eqkUpUI1YRnSfRDEgdmRSCTCH2OxGP8t2rzFWSBgYjlE62IXhkeiLs3MLagDXBzWiugNHYFHnaoDKm5g4J1yjBPHzyaUw3J5+7SN5z2sOyjKyqrjWxdFKvDfzWIisYO7LC07M0F4y6PbOgOwhusXWem+w9p6QVj9qxvtn5xl8wP/tUkFTmRT1lZeDa9WZdVMfPwMum5pLws4MN5uUNzadcudrAIibb4RKi2o6qive8RaoMukrFxMgcFi0W8skpEqsr3vgCzPhinZB5OJsUA4XcKuP+DN4Avt1wSKscDpYmYITJZ7ERs3O1swbHSa4izQFNiGYDKuTLnAsEybQNN1qP1GjXj/AnTG4l+zkPxI/KORrhywOZOtALFISeEungCchK7cBuezuK/zAx+nvuEy/8V3RFduirGLvcj+9VGX6cpnDH8BM1PomBip0BIAAAAASUVORK5CYII=");
+pictures.him = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAA4CAYAAACPKLr2AAAD90lEQVR4Xu2aS0hUURjHP80SQVFD85GlNKbWuIiCojKmdhIURpBUtCgX7YJ80MaIKIjQjFrUJmsVYdADAmlVSErpohZpYTBiRjqS+UCzlzrx3ek7nXvu65wzo4j0g8vMPc//+Z/vPHwA/GeJExft+PzZpWG+jZ5Qt9GmU7oq2gJJwM+EX6Y+E2dWGO9O6TQAWbQEojgSUFywkfXV2/+OfXdKxwGoiFQWaCfOThifJqIiMkHWajtEEeSajJOyxMsWpMAXY4uwE4egWDc3vYjKweeXD5na33PmPnunPErTFakUg3z8ieIIFGSXx4tXiUFtgSJeonjmXSCKcXLKCV0HtWNwVUYOVDa8MOlpqdvF3sU8LI/5vNCYgzH46W59eMemQPhra1MYKcwrMr7jg+n0OOVjffEYdENpmxFZv6bYksa7aJevSlQCFwKlVUyb9dMrFXCv7YNF3+FAEUtzyi+veax0FmsvEl4Mz+DHQePVKV8V5SnGmwi6QJw8e8vUZ25+rvF03Om2aFF1D1GeYgJXIk41IQraebzUJFBHXFQCKR7xkxcqQm6r3AF5tB3koX2NFxqtMEJLoLjR3j611TH2T1zvYnk6LioJJGEj4TmToFCoB7ouVVlE7r/2iqVl+rZDuK/TeFcRqrTNxK3bFukw+NIiBleuF6x+yLrCnZAW6HV+5h25YO2j+qFtv9iWrItS+yA2yEYPYEwXwX8XoTyxDLblNWBC2sHJsSFISc+REsbjNgAZpBzkQaFEVq71NiOCZR6kDcGT1vOmurIoCySaG0/L9gEHx3Ng395z0uV5pKdYpKr2qq2DweCwlhAntAU64fNlxVSg9hQvFFoOiisa4adWdJFfWKpoOVjo380WyduOyH0QRdFDUB6Wx0cHqbMYN9Wp9LWsfdoPcQvxjzQb6XXVG6Ch6T37JHoyqmB4sNd45Z1MHhuQOpOlp7i9frPRSdnF145GoEgvqJ3ymgGvogbSAgn+NEFnPk+XGFlvbuRDX28npKTiKi6BzOwCOHbzNzw7GnEP4evKIiUw8nMIGLdn/kx240uoHwBWW4qoXmSlYpAQYxFJSlxuuIWCJieG/zoI0N5ygNXbUvHv13KysUcorWJ0EjuY+TFqPCjOjUCgkQ0C66mKQ5QEIm73uLTvU7AsFGSa29pq2XesJ3sH5JGKQTsiiwHY9IqUVT5yzFNB2UEVMC4xPhHZC6rIvAqMBdpTLIKxx/4MBhCezfbFQt/8OxjZDwFQsM40KzuIncx6LJBYsuhjcGkJxOkdT0p23f9ijdJZTPvZ6NyEScfK+FTLCYODkSnnhfIiQb5NT5kFJqfa9iNbzg1lB+1OBaczNlb/FrCo+QO4H9CD+5lZCwAAAABJRU5ErkJggg==");
+pictures.meWalking = loadPicture("data:image/png;base64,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");
+pictures.himWalking = loadPicture("data:image/png;base64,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");
+pictures.sky = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAEACAYAAADFkM5nAAAKY0lEQVR42u3dT48jRx3H4V9Vt1lvMgrklLwcLtwBIVAkrnkDXECgSHPOu4iUC0pIUA4IceTIW+AN7Ck7UWYyztpdxcH2/Nslk92xx+2u5yNFXx6ak6WwveWa3fT8409rSJKkpso+AkmSvABIkiQvAJIkyQuAJEnyAiBJkrwASJIkLwCSJMkLgCRJ8gIgSZK8AEiSJC8AkiTJC4AkSfICIEmSvABIkiQvAJIkyQuAJEnyAiBJkiJ6H4EkHb40T1f/uS4q817tBECSRlSeZ+bHs3/lJGkclUVhfjSn5x9/Wv1rp6Zvwdz8NyDt0P7NkjTi+vx2jjpU34lws66ruv7FOm1eCErsxGnm82XmEd8ByCed70S4befrX7xTl3bmWqrPl5lH676cD+E7EW7ZKaeoQ40oETXq9e/od2CfLzOHOwDSiOv2cAdg65WPV1K4A8A8Si/rzu8AXH0tME8+X2YOdwCYx+hh93cAruzzZeZwB4B5vN7DHYAaNVJOPl9mdgdAijHfA0h7+nMBBh+vpHAHgHmUnqWope78DkAUf9Y7M7sDwDxq7+UOQPb5MrM7AMyj9va7+13eAYji82XmH+c8z1Fis3t06pI7AFL8vz8TYNd/LoB7AJLi/r8WevuL9fbofh+uy+oOAHM81t8N4PNl5nu879/5b5265A4A812nPl3/M0s7s8+Xme/z9nfqV79o78sXJbo//eLXp/lJfunNg7ll11Kvj+/TjX8eYJ8vM4/GT3J0f/z5r07vvnkwt+7Up1vf5afu4a7L6vNl5lE4SkT351/+5jQ/8WbEfNN1WV/+6YAdOPXJ58vMB3fKKbq//O63p+Vi8GbEfMORdvc7/5v2+TLzGFyX1R0A5lfeAVjVl3+kbwcnAXWoPl9mdgeAecyuQ93pHYCt66r6fJnZHQDmsTrS7u8A+HyZ2R0A5pE7zdLO7wCkLkV94acBmNkdAOb2fhog+WkAZnYHgNlPAzAzuwPAPLKfBtheBNz1TwOs/DQAM7sDwNzcTwP4fJnZHQDmBn8awB0AZnYHgHnsPw3wZP23+q0v8KX1Jb4Hevu1m8+XmQ96B6D7aR+xqpFPuqirGt3PmHnrNEsROW1/7V4f4z/QKSWfLzMfzm91kb795K+1fl9C0g/URdRh/Rv4WiPSQ+0TlXTA6rJGLudDpM13Aml7O5CZb7kOEVHWF2ei1Afb58vMh3Q+6dZ3AOqqRupTlPP1TwMw823nPkUM1xf5UvfmrkufJzMf1nVR3AFg/rG+usWfN5f53tDdOz5PZnYHQDquHnoHwCcoyR0A5iP0ZXnjOwDZ58fM7gAwH68jReTZa94ByD4/ZnYHgHky36HVF/UHv/Ovy+o7f2Z2B0CSJLkDwMzMzO4AMDMzszsAzMzM7A6AJEna4R2AiFi/EVhrrbW2ic0nTgAkSXICYK211lonAJIkyQmAtdZaa50ASJIkJwDWWmutdQIgSZKcAFhrrbXWCYAkSXICYK211lonAJIkyQmAtdZaa50A6FFL83z9xrgozMw8AZdvBycA9v6dvT9jZuYJ2QmAnAAwMzsBsPblrYsSeZ6jLgozM0/E+aSLdPH5Z7V8V7wRMTMzt3YC4DsRZmbmxu4AOAFgZmZu8ASgXPhOhJmZ2R0Ab0jMzMzuADAzM7M7AMzMzOwOADMzM7sDwMzMzO4AMDMzszsAzHykzvMcZXN8aK2dwF4WdwCY+X6XRYnZ+7Nb/yfCzMfr/r2ZEwBmdgJgbZMnAL4TYeb77HdOzNNyRFyfAHgjstZaaxu8A+DNiJmZucE7AN6IrLXW2gbvAHgzYmZmdgfAWmutte4AMDMzszsA1lprrXUHgJmZmd0BsNZaa607AMzMzOwOgLXW2qPe7V8UleY5hrMVH6NfuAPAzMyv6fXfFtlF5aN1PumcAFhrrXUC0OQJgDsAzMz8Ol7/ItLFcLbiI/WtEwBvRMzMzA3eAfCdCDMzc4N3ALwRMTMzN3gHwHcizMzM7gAwMzOzOwDMzMzsDgAzMzO7A8DMzMzuADAzM7M7AMzMzOwOADMzM7sDwMzMzO4AMDMzszsAzMzMvI87ADmfdDGcDZvjAWuttdZOfcv5ELmc+zCstdbaltYJgLXWWusEwFprrbVOAKy11lrrBMBaa621TgCstdZa6wTAWmuttU4ArLXWWusEwFprrbVOAKy11lp74BOAdPH5Z7V7x4dhrbV2z7/oLOr170DniQ/o9JPkBMBaa+3j7fYvpuHD2gmAtdZaJwBOAKy11to9Xjybp1g9W0aeJz6wy/kQ6fKfX9T8VvZGxMzM3NQJwNvZdyLMzMyt3QFwAsDMzNzgCUBE+E6EmZnZHQBvSMzMzO4AMDMzszsAzMzM7A4AMzMzuwPAzMzM7gAwMzOzOwDMzMzsDgAzMzMf6g7Ad1/9rXojYmZmbsvZdyLMzMztOS3+9UVN8/VFQGuttda2sTnNc6yeLW/9l8zMzDxxOwGw1lprGz0B8CbEzMzcmJ0AWGutte4AeDNiZmZ2B8Baa6217gAwMzOzOwDWWmutdQeAmZmZ3QGw1lprrTsAzMzM7A6AtdZaa90BYGZm5sf09//+e41NeZ6jLEowMzPztJ3z5k0gz3MMZ6tgZmbm6dsJADMzc4snABERq2fLiIgYzlbBzMzM07cTAGZmZncAfCfCzMzsDgAzMzO7A8DMzMzuADAzM7M7AMzMzOwOADMzM7sDwMzMzO4AMDMzszsAzMzM/Kh3AJb/+erqBECSJLVRvvndgLXWWmvbWCcAkiQ5AbDWWmutEwBJkuQEwFprrbVOACRJkhMAa6211joBkCRJTgCstdZa6wRAkiQ5AbDWWmutEwBJkrTfE4B0468ILIsSzMzMPH13p3/4/WnqU8SqRj7pIj/NwczMzNN299GHH5wOZ6tIfYpyPkTqUzAzM/PE7Q6AJEnuAPiOhJmZ2R0AZmZmdgeAmZmZ3QGQJEnuADAzM7M7AMzMzOwOADMzM7sDIEmS3AFgZmZmdwCYmZnZHQBmZmZ2B0CSJLkDwMzMzO4AMDMz833uy2WJunkzqIsSJYKZmZkn7n6L/DTfesjMzMzTde9NiJmZuT333oSYmZnbszsAzMzM7gB4M2JmZnYHgJmZmd0BYGZmZncAmJmZ2R0AZmZmdgeAmZmZx30HIJ7mGJ6vonu3X/8lAXfeFDz33HPPPffc82k97z768IPTcj5E924fw/NVxJ03hYgIzz333HPPPfd8Ws+v7gBExNV/+arvDDz33HPPPffc8+k8z9uH25iZmbkBl//+o4YkSWqqHBFRLjffFWz2bp577rnnnnvu+bSe52++/Hp9UzAi8tMc33z59a3/geeee+655557Pr3nvgKQJCka/QpAkiR5AZAkSVN/AXjVdwbMzMw8bbsDIEmSrwAkSZIXAEmS5A4AMzMzhzsAkiTJVwCSJMkLgCRJ8gIgSZK8AEiSJC8AkiTJC4AkSfICIEmSvABIkiQvAJIkyQuAJEnyAiBJkrwASJIkLwCSJHkBkCRJXgAkSZIXAEmS5AVAkiR5AZAkScfT/wBmDGFsayqUBgAAAABJRU5ErkJggg==");
+pictures.clouds = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAEACAYAAADFkM5nAAAD/UlEQVR42u3dsXHjMBAF0E91oEitqP9IrShSCXLkGQcOaMokF9j3Yt34xgYWnwsQSgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoKPFrwDG93o+3ms+d73dzXlAAIBOi78gAPx08SuAXov/J/8OEAAAAAEAGOXpXxcASJwBgFaLfpwRAAQAsPgLAhBbAIDFP7YJQAAAEAIAAAAAIA4Bkg3tVAesABAA7KMKBADEIcAJFvzvRX/tISqHrQDQAXBqWlcAAAGg82tTQgBQtaapT7EFgPewgX71R33SATA5TiSBA2fXOHVIADAxBAGgaY1TgwQAE0MAANQ2tUkAMEEs/IDaplYJAAAIAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQE2LXwEAHOf1fLzXfO56u++6Rl/8KQCg1uL/18/qAADABIv/Ed0AHQAAKLz46wAAgEU//9UZEADgwwm890EdwOK/Rw2yBQADtewAteO3n7flZwoAICgADWvRUvU/r63K6Au5MQxUdqlafD1VMfpTvDEMCAAb9y4UUAQLgIz9GmC1CxAAQAcAANABqNgC1QUAgAECwFF7n4IBkAnPiKhtxBbAPhcgAKhtCAATDFoTBfCGCOScLYAKA1rbDOiw6Kt1+DZAADdNQrwGCCBQgA4AQMfFWYcAHQAAIQR0AAA6Lbo6AegAADR84tYJAAAAAAAAAAAAAIjXAAEgld948PqjAABA41cwBYG4BwCAfvcvuAdBAGDFJDJRgBkvX1LbYguAbZNCCw2Y4YZDtUwAMHFMHMC1y+1rm6Ju0pg4QOvvXOhay5wBwJeMAOgAYLGWntlnjBknIADQ5AldwTfOjA2ILQD6tedtERhnxgYIADRdeN0vACAAIJTgb2pMQJwBAIS5OB8AAgCggyMEQGwBALZvAAEA6LD4e/oHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAICDfQH2sqFLT/ir3QAAAABJRU5ErkJggg==");
+pictures.hillsBack = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAEACAYAAADFkM5nAAAEpElEQVR42u3dsVHzTBiFUS9VUAEuxBkRpRKRUQiugC4g0gzDMCAsafVq7znhH31jrlbPD7J9OgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECW5iUAqOf9+eXjp/9+//To3EYAACTc9IUAAgAg/MYvAhAAUOxwdhjT8+Zve6wSAL8N0LBwKDuMqXnjtzsWBcCcERoWDmYHMnVv/nbHLdtrfr0J2x/Mrh963Pztjf/srt0yRuPCoexgpubGbI2522uePsXF0fdgdg3ZmJ1RYXtt6TB7jsvDiox0MNuundkZe26uVX/gydPYjHog26ud2Rl77q5VfCuKh2RIO5Rt087sjN67a1Weeq70N7Lv/xYXyhh/wql+IDuo3fzti56ba0c9FF0sPt404eZve27+9sZWmxMALo7SB+DS13m0fdudG7/9sdbuBIAL4lCH4JzX20GMm78t2pwAcBEMfAD+9eyG3eHmP84efWrt+psTAA5kB5/NYf9lN+mt4NvtTgA4kB16Ntd9M0e+RlwD22/TNyX22Z0AEAIOOJvbfUNHuFZcF9tus8LzQ2m7EwAiwMFmc8N/cqeNc7QI6LFZARA6PD93m6u8p7X+7XaO/ykTAIbnQLS5kK9RtnGOGgK9tysAQkbn52xzNgV1I2CP60kADDw8P1uqvS0LhECd60kAOJyxNfvCtdE5AipcSwLAW2WwMzd+CPyTmQAAh50bPwS+E0UAAEDgb8wEAAAEuvMSAIAAAAAEAAAgAAAAAQAACAAAQAAAAAIAABAAAIAAAAAEAAAgAAAAAQAACAAAQAAAAAIAABAAAIAAAAABAAAIAABAAAAAAgAAEAAAgAAAAAQAACAAAIB9A+D14c2rAABpAXC5nk8iAAAC/wQgAgAg9BkAEQAAoQ8BigAACH0XgAgAgNC3AYoAAAj9HAARAAChHwQ0RYAQAICwTwK8XM9+GwAAqR8FLAIAIPS7AEQAAIR+GZAIAIDQbwMUAQAQ+nXAIgAAAgNABABAaACIAAAIDQARAAChASACACA0AEQAAIQGgAgAgNAAEAEAEBoAIgAAQgNABABAaACIAAAIDYCvESAEACAoAKYI8NsAAAgLAH8SAIDgABABABAaACIAAEIDQAQAQGgAiAAACA0AEQAAoQEgAgAgNACmCAAAwgIAABAAAIAAAAAEAAAgAAAAAQAACAAAQAAAgAAAANJ8AoXUP07NB/SPAAAAAElFTkSuQmCC");
+pictures.hillsMiddle = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAEACAYAAADFkM5nAAAEhklEQVR42u3dwU0jQRAF0GlETuRBJkTiTJyHozInJCMBGg/d09VV791WuwfsX9P1PWubbQMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBvmqcAYI7b5Xp//PPbx7szOVGe0XM1bABBFoUikDPPqLkaMoBgi0IJyJlptGwNGEDAJaEE5MszWr6GCxY+WCyI3AtCxjkzjZKvwYLFDxcLIveCkLNsFQBwuFgQRReEjHPnOitbw3Ri4C5eRs+aGcu7IOQrXwVAyJg381XszJBvnYzPzLcJeJ4eQfs8sZmSuYyRrwKwWMhHw175c6fmyIKQt4zlGyPfJuQ1Du0eP7MDI/8MybtO3vKVsQKQ8OB2cJgdOctdxjIenXETshJQMe89jz/DvFgQ7vQg4/IFwPKvc3DI2oKoNkcylvERL0I2/Jkej6zNf8XnTMZm8ojX2+V6z9weXRguDjBHZMj662d+Zmf/9Tjb419mKwIu5q3E7UM5u01sjmRc8cz4Le+9j6/99A+zDJHFkP/gkLEFYY5k7MzY+r0HIMP/pQq5zu0wPGfeNyJjntf2DMtqjdIFkP/Vg4zrvEIcdUZlnyF3ApwbXQqAxWBByFjGq+Q8+hs15Wz5lysAKwyUgPMfHDKWMYqAudrmfA+Az1q7WJCxufNeB7Ne8A5A1FYp4PyvGmScN2fZ1piV/349t9kKVACiHCACtiBYN2PZ1piXGe83M1snFICZh4iALQhcv8SdmRFv5jRbAQvA2QeJgC0I1sxZrkS426AADHyiRh4kAq5RBOScL2uZMmoOzVagAuAAcVHKWd7yZOQcmqvABaD3shC2V4gALFQAeiwMiyF/EZAxQNICcGRhWAo1ioCcAQoUgJ6/05h1C4GMAQoXAABgi/27AAAABQAAUAAAAAUAAFAAAAAFAABQAAAABQAAUAAAAAUAAFAAAAAFAABQAAAABQAAFABPAQAoAACAAgAAKAAAgAIAACgAAIACAAAoAACAAgAAKAAAgAIAACgAAIACAAAoAACAAgAAKAAAgAIAACgAAKAAAAAKAACgAAAACgAAoAAAAAoAAKAAAAAKAACgAAAACgAAoAAAAAoAAKAAAAAKAACgAAAACgAAoAAAgAIAAJTxCVMxT5JZP4NrAAAAAElFTkSuQmCC");
+pictures.hillsFront = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAEACAYAAADFkM5nAAAECUlEQVR42u3c221iUQwFUJz60gKNUEAaoQX6g69IURQUENxr+3itv/kZabyvz9nD63AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6CqMAN7rcjpff/758+tozwAFAKZc/L8pAjlzN//cHMxdAaDAYWgR8y4fOdSYvfnnZWDuixcATdwlZOYy6DB788/LwNzrvO0YHgSXkEnmXEDmnzt783fuTH/VNzwEDkE55MxdBjVmb/55GZh77lsw4SFwCMog/wKSQe7szd/ZM/EtmLicztdHAtDAHYLmbv7mLwOzXyeL+P4L/xq+5cv/BPLeGVjE3Nmbv/lPz+DV+a/4zYStcoisJesYyFazqlC+HIJ1Zu8S8vxPz+CZ+a/+rZAtcyhXAKqFUXU+DsH1s556CVXKQQbOvZUziMpBZwcxeQmmHYCKsAy2yuHZf5dzz97tlUFUDzsjCAsw5xLqkPWEEtBp5/b80PTe2Tv7Zs0/HIAWoEoGe/+0a7esVywC9q1G/nLI37uMDKJL8JUvIIvQ6wdGuue8ShGwbzXyl8Pc8hWrvfRmAfpkYO4zy4Dc62Qvi9xdy55/TH8Z1ALU/64uSjb5H07kvTtSYf7R8SHQfPvmYO5rZy5fe2jmfeYfXR8E/wOd+alo4LUz0S4qX+0LgPbbIwuzBvuoCNScf6zwQGT8bCQAPHInVb13YrUL8V4ZcPEDwMIFAAD434cRAIACAAAoAACAAgAAKAAAgAIAACgAAIACAAAoAACAAgAAKAAAgAIAACgAAIACAAAoAACAAgAAKAAAgAIAAAoAAKAAAAAKAACgAAAACgAAoAAAAAoAAKAAAAAKAACgAAAACgAAoAAAAAoAAKAAAAAKAACgAAAACgAAKAAAgAIAACgAAIACAAB0dgOCmt11a6Oa1gAAAABJRU5ErkJggg==");
+pictures.lights = loadPicture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAEACAYAAADFkM5nAAAEuUlEQVR42u3bS3KcMBQFUMnlnWTizWXkdXiUzXmStSiTJGXTICQQjUDnVPUgIcHc9ySZX4cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwDDGEkCZ/HkVaqMeIufV/rPxp4P4nY3+2DqPP/SFrEBeKEgdp/ij5Syf73cdArg53XxDX8t05f0m2Eda/pTqMcDIw8vhfzBgHOTOsyXSX/LnJHge6Mq7No//X738uQxqk/63G/53mfyzsf7zxOvAtS8wU4OpnxQ8NTJ/v//8uvn085FnYfqWBkD3WBvnjlQf8hvxXWwSO7n+vNSj6pTXA/M+Og0Hyt5z/Vz0pKu7/y7QA6fP96z+Mk5OBr58eQ0+PL04yhPDjZ34vj9tjx3VYOpa4OEC35+91DKz1Pe7IHzvPPz2eeGD/e6vBUs/zi/O95n/d2tc+f2+5W8//kKllz78HivO/zhbg969Q8Ky0hyvDtPBS4/LxPGar2R5n7pCcUYdU8SyrVf44c4vsjKuDtbPxu+ZffXHpy4l7mrvCufj4X70K6yB/D+Pg2evfs7KXvrh31Pxf+5mpkzpU5T/iFmHrAqTSZqwd/+4DWd9/y1qkykF4dv6jxkHxInOj/KlwAX48vr8n8B3lL61DqvjWUo/5a3KEBt/e6m381/Rwz5qXLp6/q/5/ewQQ3z7iv8/GW0Rx0qgWn6X9z9/mXLvFs1d+/7HwtmHJZ662+29xHpd/rj+hQf/z/b5n/tnezzyi23oF86z8NXUImf9/hfy5NTGu1Kd2e4/jPxQcfygYA/v633f+7vr/Wl2AzAQrugVX/hbmtv0fvQDU548D54+D979p/swjusOuehrN/9isv9fM/5Ttna5/YcNb+GHL+O89f4/9rzoBKJpgmQY1CXjiAiC//KfnP3qBOzF/Fwv8gfmP3j76+O89f4/9f3nmGdKOtzC7WADkl//M/EWP6K6ef2WBv3z+o7cb//q/92WCo+z4HuYtyC+//PfNh/EPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMv+APAlF+wRd1AMAAAAAElFTkSuQmCC");
+pictures.ground = loadPicture("data:image/png;base64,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");
+
+start();
+  </script>
+</body>
+</html>
